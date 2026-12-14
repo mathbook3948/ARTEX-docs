@@ -1,0 +1,11 @@
+version: 2
+updates:
+  # Base images in Dockerfile are pinned by digest; Dependabot bumps the
+  # digest (and tag) whenever upstream rebuilds, so security fixes keep flowing.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      base-images:
+        patterns: ["*"]
