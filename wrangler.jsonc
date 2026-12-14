@@ -1,0 +1,15 @@
+// Cloudflare Workers (static assets only) 배포 설정.
+// 대시보드의 Workers Builds가 `npm run build`로 Next.js 정적 export(out/)를 만든 뒤
+// `npx wrangler deploy`가 이 파일을 읽어 out/을 그대로 올린다. Worker 스크립트는 없다.
+{
+  "name": "artex-docs",
+  "compatibility_date": "2026-12-14",
+  "assets": {
+    "directory": "./out",
+    // 페이지가 <route>.html로 나오므로 /docs/console → docs/console.html.
+    // 끝 슬래시는 떼어 내는 쪽으로 맞춘다(docker/nginx.conf와 같은 동작).
+    "html_handling": "drop-trailing-slash",
+    // 없는 경로는 out/404.html을 404 상태로 돌려준다.
+    "not_found_handling": "404-page"
+  }
+}
