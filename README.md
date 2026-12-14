@@ -69,4 +69,4 @@ Cloudflare 대시보드에서 Workers & Pages > Create > Import a repository로 
 | Deploy command | `npx wrangler deploy` |
 | Root directory | `/` |
 
-의존성 설치는 Workers Builds가 `package-lock.json`을 보고 알아서 합니다. Node.js 버전은 `.node-version`(Dockerfile과 같은 22)을 따릅니다.
+의존성 설치는 Workers Builds가 `package-lock.json`을 보고 알아서 합니다. Node.js 버전은 `.node-version`(26)을 따릅니다.

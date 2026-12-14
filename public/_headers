@@ -1,22 +1,16 @@
-# Cloudflare Workers 정적 자산 응답 헤더. 빌드 때 out/_headers로 복사되며 파일 자체는 서빙되지 않는다.
-# docker/nginx.conf의 헤더와 같게 유지한다.
-
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: SAMEORIGIN
 
-# 해시가 붙은 빌드 산출물은 바뀌지 않는다.
 /_next/static/*
   Cache-Control: public, max-age=31536000, immutable
 
 /screenshots/*
   Cache-Control: public, max-age=86400
 
-# 검색 다이얼로그가 읽는 사전 생성 인덱스. 확장자가 없어 타입을 직접 지정한다.
 /api/search
   Content-Type: application/json
 
-# 페이지별 Markdown 사본(Copy Markdown, llms.txt).
 /llms.mdx/*
   Content-Type: text/markdown; charset=utf-8
