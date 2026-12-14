@@ -17,7 +17,7 @@ http://localhost:3000 에서 확인합니다.
 npm run build
 ```
 
-정적 파일이 `out/`에 생성됩니다. GitHub Pages, Vercel, Netlify, nginx 등 어디든 그대로 올리면 됩니다. 하위 경로(예: `https://user.github.io/ARTEX-docs/`)에 배포한다면 `next.config.mjs`에 `basePath`를 지정하세요.
+정적 파일이 `out/`에 생성됩니다. Cloudflare Workers, nginx 등 정적 호스팅이면 어디든 그대로 올리면 됩니다. 하위 경로(예: `https://user.github.io/ARTEX-docs/`)에 배포한다면 `next.config.mjs`에 `basePath`를 지정하세요.
 
 ## 구조
 
@@ -56,3 +56,17 @@ docker run -d -p 8080:8080 --name artex-docs artex-docs
 ```
 
 http://localhost:8080 에서 확인합니다. nginx 설정은 `docker/nginx.conf`에 있습니다.
+
+## Cloudflare Workers로 배포
+
+Worker 스크립트 없이 `out/`을 정적 자산으로만 올립니다. 설정은 `wrangler.jsonc`, 응답 헤더는 `public/_headers`(빌드하면 `out/_headers`로 복사됨)에 있습니다. 둘 다 `docker/nginx.conf`와 같은 동작을 내도록 맞춰 두었으니 한쪽을 고치면 다른 쪽도 같이 고칩니다.
+
+Cloudflare 대시보드에서 Workers & Pages > Create > Import a repository로 이 저장소를 연결하고 아래처럼 입력합니다. API 토큰이나 GitHub Actions는 필요 없습니다.
+
+| 항목 | 값 |
+|---|---|
+| Build command | `npm run build` |
+| Deploy command | `npx wrangler deploy` |
+| Root directory | `/` |
+
+의존성 설치는 Workers Builds가 `package-lock.json`을 보고 알아서 합니다. Node.js 버전은 `.node-version`(26)을 따릅니다.
