@@ -1,0 +1,96 @@
+---
+title: LLM 제공자
+description: Anthropic, OpenAI 호환 API, Ollama 등 LLM 제공자를 연결하는 방법입니다.
+---
+
+ARTEX는 `.env` 환경 변수나 콘솔의 **LLM** 화면에서 모델을 설정합니다. 키 없이도 콘솔은 뜨므로 설치 후에 설정해도 됩니다.
+
+## 지원하는 형식
+
+| 형식 | 용도 |
+| --- | --- |
+| Anthropic | Anthropic API |
+| OpenAI (Chat Completions) | OpenAI API와 `/chat/completions` 호환 서비스 |
+| OpenAI (Responses API) | Responses API |
+| Custom OpenAI-compatible | OpenAI 형식을 쓰는 게이트웨이. 기본 URL을 직접 입력합니다. |
+| Ollama (로컬, 키 불필요) | 로컬 Ollama 서버 |
+| Bedrock gateway | Bearer 토큰 인증을 받는 Bedrock 게이트웨이 |
+
+## 콘솔에서 프로필 추가하기
+
+<Screenshot src="/screenshots/ops/llm-new-profile.webp" alt="새 모델 프로필 입력 창" caption="새 모델 프로필" />
+
+<Steps>
+<Step>
+### 새 프로필 열기
+**LLM** 메뉴에서 **만들기**를 누르면 **새 모델 프로필** 창이 열립니다.
+</Step>
+<Step>
+### 형식과 모델 입력
+**이름**을 적고 **형식**을 고릅니다. **모델** 옆의 새로고침 버튼을 누르면 제공자에서 모델 목록을 불러옵니다. 목록 조회가 없는 Bedrock gateway는 모델 ID를 직접 입력합니다.
+</Step>
+<Step>
+### 기본 URL과 키 입력
+**기본 URL (선택)**과 API 키를 입력합니다. 입력 규칙은 아래 표를 따릅니다.
+</Step>
+<Step>
+### 연결 테스트 후 저장
+**연결 테스트**로 확인하고 **만들기**를 누릅니다. 새 프로필은 자동으로 활성화되지 않으므로 카드에서 **활성으로 설정**을 눌러야 합니다.
+</Step>
+</Steps>
+
+활성 프로필을 수정하고 저장하면 재시작 없이 모든 에이전트에 바로 적용됩니다.
+
+## 기본 URL 입력 규칙
+
+| 형식 | 기본 URL 예 | 비고 |
+| --- | --- | --- |
+| Anthropic | `https://api.anthropic.com` | `/v1`을 붙이지 않습니다. ARTEX가 `/v1/messages`를 붙입니다. |
+| OpenAI 계열 | `https://api.openai.com/v1` | `/v1`까지 적습니다. ARTEX가 `/chat/completions`(Responses는 `/responses`)를 붙입니다. |
+| Ollama | `http://127.0.0.1:11434/v1` | 기본값입니다. API 키는 선택입니다. |
+| Bedrock gateway | `https://gateway.example.com/bedrock` | 게이트웨이 주소를 입력합니다. |
+
+## OpenAI 호환 게이트웨이
+
+`/v1/chat/completions`를 제공하는 서비스는 전용 형식 없이 연결됩니다. 형식을 **OpenAI** 계열로 두고 기본 URL에 게이트웨이의 `/v1` 주소를 넣은 다음, 키를 붙여 넣고 모델 목록을 불러옵니다.
+
+## Bedrock gateway
+
+Bedrock의 `InvokeModel`, `InvokeModelWithResponseStream` 경로를 제공하고 Bearer 토큰을 받는 게이트웨이용입니다.
+
+- 기본 URL, 전체 Bedrock 모델 ID, Bearer 토큰을 입력합니다. 필요하면 헤더를 한 줄에 `Name: Value` 형식으로 추가합니다.
+- 토큰과 사용자 지정 헤더 값은 DB에 암호화되고, 화면에서는 쓰기 전용입니다.
+- 게이트웨이 URL을 바꾸면 토큰을 다시 입력해야 합니다.
+- SigV4 자격 증명을 쓰는 AWS Bedrock 직접 연결은 지원하지 않습니다.
+
+환경 변수로 설정할 때는 `ARTEX_LLM_PROVIDER=bedrock-gateway`, `ARTEX_LLM_BASE_URL`, `ARTEX_LLM_MODEL`, `ARTEX_LLM_API_KEY`를 지정합니다. 헤더는 `ARTEX_LLM_CUSTOM_HEADERS`에 같은 형식으로 적습니다.
+
+## 로컬 모델 사용하기
+
+Ollama는 **형식**에서 Ollama를 고르면 됩니다. 컨테이너 안의 ARTEX가 호스트의 모델 서버에 접속하는 경우에는 모델 목록 조회와 연결 테스트가 사설 주소를 막으므로, `.env`에 허용할 주소를 추가합니다.
+
+```dotenv
+ARTEX_LLM_PRIVATE_ENDPOINTS=host.docker.internal:11434
+```
+
+자체 호스팅 모델에서는 작업이 증거로 목표를 닫을 수 있는지 아래 네 가지가 좌우합니다. 하나라도 빠지면 오류 메시지 없이 발견 사항만 쌓이고 목표는 열린 채 작업이 타임아웃으로 끝납니다.
+
+| 확인 항목 | 이유 |
+| --- | --- |
+| 트래픽 캡처 켜기 | 기본은 꺼짐입니다. `prove_goal`은 검증된 캡처 트래픽이 연결된 HTTP 발견 사항으로만 목표를 닫습니다. 시스템 설정의 트래픽 캡처(`traffic_capture`)입니다. |
+| 에이전트 트래픽 자동 바인딩 켜기 | 기본은 꺼짐입니다. 꺼져 있으면 에이전트가 트래픽 연결 도구를 볼 수 없어 웹 발견 사항이 증명되지 않습니다. 토큰을 더 씁니다. 시스템 설정의 에이전트 트래픽 자동 바인딩(`agent_traffic_binding`)입니다. |
+| 프로필의 **컨텍스트 윈도우 (K)** 설정 | 0이면 200K로 간주해 압축 시점을 잡습니다. 128K 이하로 서빙하는 모델은 압축 전에 넘칩니다. 서빙 크기보다 조금 작게(128K라면 120) 지정합니다. |
+| 모델 서버의 병렬 슬롯 | 동시 호출 수가 대략 워커 수에 3을 더한 만큼 나옵니다. 슬롯이 모자라면 호출이 대기하다 인텐트가 시간 제한에 걸립니다. ARTEX 저장소 문서의 실험에서는 워커 2개에 슬롯 5개를 썼습니다. |
+
+작업이 증거로 끝났는지는 상태만으로는 알 수 없습니다. 달성한 목표마다 근거가 된 발견 사항이나 사실이 있는지, 웹 발견 사항에 `proof` 역할의 트래픽이 연결됐는지 확인하세요.
+
+## LLM 풀
+
+활성 프로필이 실패할 때 다른 프로필로 넘어가게 하려면 **LLM 풀 · 장애 조치**에서 **풀 사용**을 켭니다. 기본은 꺼짐이며, 꺼져 있으면 활성 프로필만 쓰고 실패는 실패로 남습니다. 풀이 동작하려면 사용 가능한 프로필(API 키를 설정했거나 Ollama)이 2개 이상 풀에 참여해야 합니다.
+
+## 관련 문서
+
+<Cards>
+  <Card title="LLM 화면" href="/docs/console/llm" />
+  <Card title="환경 변수" href="/docs/configuration/environment" />
+</Cards>

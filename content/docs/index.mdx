@@ -1,0 +1,34 @@
+---
+title: ARTEX 소개
+description: ARTEX가 무엇인지, 이 가이드에서 무엇을 다루는지 안내합니다.
+---
+
+ARTEX는 직접 서버에 설치해서 쓰는 AI 기반 침투 테스트 플랫폼입니다. 스캐너에 채팅 창을 붙인 도구가 아닙니다. 플래너가 목표를 여러 인텐트로 나누고, 워커가 실제 도구로 그 인텐트를 실행하고, 결과를 다시 그래프에 기록하는 순환 구조로 동작합니다.
+
+작업을 만들 때 입력하는 것은 테스트 대상과 목표입니다. 이후 에이전트가 목표를 입증할 때까지 탐색을 이어가며, 발견 사항에는 근거가 된 요청과 응답을 함께 남길 수 있습니다.
+
+## ARTEX가 하는 일
+
+- 목표를 인텐트로 나누고 워커가 도구를 실행해 대상을 탐색합니다.
+- 지금까지 알아낸 사실(자산 그래프)과 이번 작업의 진행 과정(탐색 그래프)을 서로 연결해 기록합니다.
+- 기록용 프록시와 브라우저 확장이 잡은 실제 트래픽을 발견 사항의 증거로 연결합니다.
+- 범위 규칙, 승인, 예산 한도를 거쳐야만 에이전트가 동작합니다.
+- Anthropic 또는 OpenAI 호환 API, 로컬 Ollama 중 원하는 모델을 연결해 씁니다.
+
+<Callout type="warn" title="허가받은 대상에만 사용하세요">
+ARTEX는 보안 테스트 도구입니다. 직접 구축한 환경, 본인 소유의 시스템, 소유자가 명시적으로 허가한 대상, 버그 바운티 프로그램의 서면 범위 안에서만 실행하세요.
+</Callout>
+
+## 이 가이드의 구성
+
+설치부터 시작해 첫 작업을 실행하는 데까지 한 번에 따라가도록 구성했습니다. 이어서 화면별 사용법과 설정, 운영 방법을 다룹니다.
+
+<Cards>
+  <Card title="설치" href="/docs/getting-started/install" description="Docker로 ARTEX를 설치하고 실행합니다." />
+  <Card title="첫 실행" href="/docs/getting-started/first-run" description="설정 토큰으로 비밀번호를 만들고 LLM 키를 등록합니다." />
+  <Card title="첫 작업 만들기" href="/docs/getting-started/first-task" description="작업을 만들어 실행하고 발견 사항을 확인합니다." />
+  <Card title="동작 원리" href="/docs/concepts/how-it-works" description="플래너, 워커, 두 개의 그래프가 어떻게 맞물리는지 봅니다." />
+  <Card title="콘솔 화면" href="/docs/console" description="사이드바 메뉴별 화면 사용법입니다." />
+  <Card title="설정" href="/docs/configuration/environment" description="환경 변수, LLM 제공자, 샌드박스, 리버스 프록시를 설정합니다." />
+  <Card title="운영" href="/docs/operations/update-backup" description="업데이트, 백업, 문제 해결을 다룹니다." />
+</Cards>

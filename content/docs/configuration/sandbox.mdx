@@ -1,0 +1,81 @@
+---
+title: 샌드박스
+description: 에이전트 명령을 작업별 컨테이너에서 실행하는 격리 구조와 관련 설정입니다.
+---
+
+ARTEX는 에이전트가 실행하는 명령(Bash, 셸, 사용자 지정 명령·스크립트 도구)을 패널이 아니라 작업마다 만드는 일회용 컨테이너에서 실행합니다. 기본값이 `ARTEX_SANDBOX=required`이므로 따로 설정할 것은 없습니다.
+
+## 구성 요소
+
+| 구성 요소 | 역할 |
+| --- | --- |
+| `artex` (패널) | API, 화면, DB 전용 도구. Docker 소켓을 마운트하지 않고 에이전트 명령도 직접 실행하지 않습니다. |
+| `artex-runner` | Docker 소켓을 가진 유일한 서비스. 작업마다 워커 하나와 아웃바운드 프록시 하나를 만듭니다. `ARTEX_RUNNER_TOKEN`으로 인증합니다. |
+| `artex-worker` | 에이전트 명령을 실행하는 컨테이너. 읽기 전용 루트 파일 시스템, 권한 제거, 메모리 2g, CPU 2개 제한이 걸리고 해당 작업의 `/workspace`만 쓸 수 있습니다. |
+| `artex-egress-proxy` | 워커의 유일한 외부 통로. 작업 범위의 도메인·CIDR 허용 목록으로 HTTP(S)와 SOCKS5를 통제하고 연결을 감사 로그에 남깁니다. |
+
+워커는 작업 전용 내부 네트워크에만 붙어 있어 프록시를 거치지 않고는 외부로 나갈 수 없습니다. 범위를 허용해도 루프백, 링크 로컬, 클라우드 메타데이터 주소, Docker 호스트 주소는 열리지 않습니다.
+
+## 이미지 빌드
+
+`artex-worker`와 `artex-egress-proxy`는 러너가 작업마다 띄우는 빌드 전용 이미지입니다. 직접 설치한다면 아래 명령을 둘 다 실행해야 합니다.
+
+```bash
+docker compose build artex artex-runner
+```
+
+```bash
+docker compose --profile build-only build artex-worker artex-egress-proxy
+```
+
+`docker compose up -d --build`만 실행하면 두 이미지가 빠져서 첫 작업이 `No such image: artex-egress-proxy:local`로 실패합니다. `install.sh`와 `update.sh`는 이 단계를 모두 처리합니다.
+
+## 에이전트 격리 자체 점검
+
+서버는 시작할 때 에이전트가 실제로 격리되어 있는지 점검합니다. 에이전트 셸과 같은 방식으로 프로브를 실행해 다음을 확인합니다.
+
+- 권한 없는 실행 사용자로 동작하는가
+- 서버의 키, 설정, 프로세스를 읽을 수 없는가
+- 허용된 환경 변수만 보이는가
+- 서버 비밀번호 없이는 데이터베이스에 연결할 수 없는가
+- 파일 도구도 비밀 파일을 읽을 수 없는가
+
+점검이 실패하면 서버는 시작을 멈추고 `agent isolation self-test failed`로 시작하는 메시지를 남깁니다. 컨테이너가 계속 재시작되는 것이 이 경우입니다. Docker Desktop에서 흔히 생기는 사례는 [문제 해결](/docs/operations/troubleshooting)을 보세요.
+
+## ARTEX_ALLOW_UNISOLATED (개발용)
+
+`ARTEX_ALLOW_UNISOLATED=1`을 지정하면 자체 점검이 실패해도 서버가 시작됩니다. 개발 환경에서 격리를 만들 수 없을 때를 위한 우회 수단입니다.
+
+<Callout type="error" title="실제 대상이 있는 서버에서는 쓰지 마세요">
+이 모드에서는 에이전트 셸, 사용자 지정 도구, MCP stdio 서버, 파일 도구가 서버의 JWT 서명 키와 시크릿 키, 설정, 데이터베이스 자격 증명, 프로세스를 읽을 수 있습니다. 디스크의 스킬과 도구도 바꿀 수 있습니다. 시작 로그에 경고 배너가 찍히고, 콘솔에도 격리가 낮아졌다는 배너가 모든 화면에 표시됩니다.
+</Callout>
+
+격리 오류는 이 변수로 덮지 말고 원인을 고치세요. 점검이 통과하는 환경에서는 필요하지 않습니다.
+
+## ARTEX_SANDBOX=off
+
+`ARTEX_SANDBOX=off`는 컨테이너 격리 자체를 끄는 개발용 옵트아웃입니다. 명령이 패널에서 직접 실행되고, 시작 때 경고 배너가 나오며, 각 작업의 이벤트 로그에 `sandbox=off`가 기록됩니다. 기본값인 `required`에서는 러너를 쓸 수 없으면 새 작업을 시작하지 않고 실행 중인 작업도 일시 중지합니다. 패널에서 대신 실행하는 대체 경로는 없습니다.
+
+## 워커에 읽기 전용 폴더 추가
+
+워커 안에서 참고 자료(예: 지식 베이스)를 읽게 하려면 두 변수를 함께 지정합니다.
+
+```dotenv
+ARTEX_WORKER_EXTRA_BIND_ROOTS=/srv/kb
+ARTEX_WORKER_EXTRA_BINDS=/srv/kb:/mnt/extra/kb
+```
+
+- 호스트 경로는 `ARTEX_WORKER_EXTRA_BIND_ROOTS`에 적은 루트 아래에 있어야 합니다. 비워 두면 모든 추가 마운트를 거부합니다.
+- 컨테이너 경로는 `/mnt/extra` 아래여야 하고, 모두 읽기 전용입니다. `:rw`는 거부됩니다.
+- 루트는 `docker-compose.yml`의 `artex-runner` 볼륨에도 같은 경로로 읽기 전용 마운트해야 합니다(`/srv/kb:/srv/kb:ro`).
+- 소켓과 장치, `/etc`, `/proc`, ARTEX의 데이터·키 디렉터리 등은 거부됩니다. Docker 백엔드에서만 적용됩니다.
+
+워커를 실행할 수 있는 사람은 마운트된 내용을 읽을 수 있습니다. 비밀이 없는 경로만 지정하세요.
+
+## 관련 문서
+
+<Cards>
+  <Card title="환경 변수" href="/docs/configuration/environment" />
+  <Card title="문제 해결" href="/docs/operations/troubleshooting" />
+  <Card title="보안과 법적 고지" href="/docs/reference/security-and-legal" />
+</Cards>

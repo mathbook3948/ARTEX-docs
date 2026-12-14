@@ -1,0 +1,172 @@
+---
+title: 설치
+description: Docker Compose로 ARTEX와 PostgreSQL을 한 번에 설치합니다.
+---
+
+ARTEX는 Docker Compose로 설치하는 것이 기본입니다. ARTEX 본체와 PostgreSQL이 함께 올라오고, 설치 스크립트가 `.env` 작성부터 실행까지 처리합니다.
+
+## 준비물
+
+- Docker Engine과 Compose v2 플러그인, buildx 플러그인. Docker Desktop에는 셋 다 들어 있습니다.
+- 호스트에서 비어 있는 포트 8787(콘솔)과 8788(기록용 프록시).
+- LLM API 키(Anthropic 또는 OpenAI 호환). 탐색에 필요하지만 지금 없어도 됩니다. 콘솔은 키 없이 시작하며, 나중에 **LLM** 화면에서 등록할 수 있습니다.
+
+<Callout type="info">
+buildx가 없으면 빌드가 `failed to parse platform` 오류에서 멈춥니다. `docker buildx version`으로 먼저 확인하세요.
+</Callout>
+
+## 설치 스크립트로 설치
+
+<Steps>
+<Step>
+### 저장소 받기
+
+```bash
+git clone https://github.com/BaaRai/ARTEX.git
+```
+
+```bash
+cd ARTEX
+```
+</Step>
+<Step>
+### 스크립트 실행
+
+```bash
+./install.sh
+```
+
+실행 방식을 묻는 메뉴에서 **1) all-Docker**를 고릅니다. 스크립트가 `.env`를 만들고 이미지를 빌드한 뒤 스택을 시작하고 접속 주소를 출력합니다. Docker가 없는 Linux에서는 설치까지 제안합니다.
+</Step>
+<Step>
+### 접속 확인
+
+브라우저에서 `http://localhost:8787`을 엽니다. 설정 토큰을 입력하는 화면이 나오면 [첫 실행](/docs/getting-started/first-run)으로 넘어갑니다.
+
+상태만 확인하려면 다음 명령을 실행합니다. `{"ok":true}`가 돌아오면 정상입니다.
+
+```bash
+curl -sS http://127.0.0.1:8787/api/health
+```
+</Step>
+</Steps>
+
+## Docker Desktop(macOS, Windows)
+
+Docker Desktop에서는 `./data`, `./keys`, `./skills` 바인드 마운트의 권한을 서버가 제한하지 못합니다. 그 결과 에이전트 격리 자체 점검이 실패해, `artex` 컨테이너가 `self-test failed` 메시지를 남기며 계속 재시작됩니다.
+
+`docker-compose.desktop.yml`을 겹쳐 쓰면 세 경로가 Docker가 관리하는 이름 있는 볼륨으로 바뀌어 격리가 유지됩니다. 샌드박스용 이미지는 별도로 빌드해야 합니다.
+
+```bash
+docker compose build artex artex-runner
+```
+
+```bash
+docker compose --profile build-only build artex-worker artex-egress-proxy
+```
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.desktop.yml up -d
+```
+
+이후 `logs`, `down` 같은 명령에도 같은 `-f` 두 개를 계속 붙여야 합니다. WSL2 안의 Docker Engine에서 저장소를 `/mnt/c` 아래에 둔 경우도 같은 문제가 생기므로 이 방법을 쓰거나 저장소를 WSL2의 Linux 파일 시스템으로 옮기세요.
+
+<Callout type="info">
+이름 있는 볼륨으로 바뀌면 `data`와 `keys`는 프로젝트 폴더에서 바로 열어볼 수 없습니다. 기존 바인드 마운트 설치를 옮기는 절차는 저장소 README의 Docker Desktop 항목에 있습니다.
+</Callout>
+
+## 다른 컴퓨터에서 접속하기
+
+콘솔은 기본적으로 `127.0.0.1`에만 열립니다. 원격 서버에 설치했다면 SSH 터널을 쓰는 방법이 가장 간단합니다.
+
+```bash
+ssh -L 8787:127.0.0.1:8787 user@server
+```
+
+터널을 연 뒤 로컬 브라우저에서 `http://localhost:8787`을 엽니다. 직접 열어야 한다면 `.env`에 `ARTEX_BIND_ADDR=0.0.0.0`을 적고 `docker compose up -d artex`를 실행합니다. 이 경우 방화벽이나 리버스 프록시 뒤에서만 노출하세요. 설정 토큰은 첫 비밀번호 설정만 보호하고, 이후의 콘솔 접근은 막아 주지 않습니다.
+
+## 다른 설치 방법
+
+<Accordions>
+<Accordion title="미리 빌드된 GHCR 이미지">
+체크아웃 빌드 없이 릴리스 이미지로 같은 스택을 실행합니다. 이미지는 `ghcr.io/baarai/artex`에 올라 있고 0.7.1 이후 버전은 로그인 없이 받을 수 있습니다.
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/BaaRai/ARTEX/main/docker-compose.ghcr.yml
+```
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/BaaRai/ARTEX/main/.env.example
+```
+
+`.env.example`을 `.env`로 복사한 뒤 `POSTGRES_PASSWORD`와 `ARTEX_RUNNER_TOKEN`을 채웁니다. 토큰은 `openssl rand -hex 32`로 만들 수 있습니다.
+
+```bash
+docker compose -f docker-compose.ghcr.yml --profile build-only pull
+```
+
+```bash
+docker compose -f docker-compose.ghcr.yml up -d
+```
+
+`--profile build-only`를 빼면 작업마다 러너가 띄우는 워커 이미지를 받지 못해, 스택은 정상으로 보여도 첫 작업이 실패합니다. 버전은 `.env`의 `ARTEX_IMAGE_TAG`로 고정하거나 `latest`로 지정합니다.
+</Accordion>
+<Accordion title="Docker Compose 수동 설치">
+스크립트 없이 단계를 직접 제어하고 싶을 때 씁니다. `.env.example`을 `.env`로 복사하고 `POSTGRES_PASSWORD`와 `ARTEX_RUNNER_TOKEN`을 채웁니다. `ARTEX_RUNNER_TOKEN`이 비어 있으면 Compose가 시작을 거부합니다.
+
+```bash
+docker compose build artex artex-runner
+```
+
+```bash
+docker compose --profile build-only build artex-worker artex-egress-proxy
+```
+
+```bash
+docker compose up -d
+```
+
+두 빌드 명령이 모두 필요합니다. `docker compose up -d --build`만 실행하면 워커와 아웃바운드 프록시 이미지가 빌드되지 않아 첫 작업이 `No such image: artex-egress-proxy:local`로 실패합니다.
+</Accordion>
+<Accordion title="단일 바이너리 (릴리스 zip)">
+PostgreSQL이 따로 있어야 합니다. [Releases](https://github.com/BaaRai/ARTEX/releases)에서 플랫폼에 맞는 zip을 받아 풀면 `artex`, `start.sh`(Windows는 `start.bat`), `skills/`, `config.example.json`이 들어 있습니다.
+
+```bash
+cp config.example.json config.json
+```
+
+`config.json`에 데이터베이스 연결 정보를 채우고 시작 스크립트로 실행합니다. `./artex`를 직접 실행하지 말고 프로세스를 자동으로 재시작해 주는 `start.sh`를 쓰세요.
+
+```bash
+./start.sh
+```
+</Accordion>
+<Accordion title="소스에서 직접 빌드 (go build)">
+Node.js 22 LTS와 Go가 필요합니다. 프런트엔드를 먼저 빌드해 바이너리에 포함시킵니다. `-tags embedui`를 빠뜨리면 프런트엔드가 포함되지 않습니다.
+
+```bash
+cd web && npm ci && npm run build:static && cd ..
+```
+
+```bash
+cp -r web/out server/webui/dist
+```
+
+```bash
+CGO_ENABLED=0 go build -tags embedui -o artex ./cmd/artex
+```
+
+```bash
+./start.sh
+```
+
+`build.sh --release`로 여러 플랫폼용 zip을 한꺼번에 만들 수도 있습니다.
+</Accordion>
+</Accordions>
+
+## 다음 단계
+
+<Cards>
+  <Card title="첫 실행" href="/docs/getting-started/first-run" description="설정 토큰으로 비밀번호를 정하고 LLM을 연결합니다." />
+  <Card title="문제 해결" href="/docs/operations/troubleshooting" />
+</Cards>

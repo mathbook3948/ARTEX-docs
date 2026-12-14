@@ -1,0 +1,9 @@
+{
+  "title": "설정",
+  "pages": [
+    "environment",
+    "llm-providers",
+    "sandbox",
+    "reverse-proxy"
+  ]
+}

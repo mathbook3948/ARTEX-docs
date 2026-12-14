@@ -1,0 +1,44 @@
+# ARTEX 가이드
+
+[ARTEX](https://github.com/mathbook3948/ARTEX) 한국어 사용 가이드입니다. [Fumadocs](https://fumadocs.dev)(Next.js) 기반 정적 사이트입니다.
+
+## 로컬에서 보기
+
+```bash
+npm install
+npm run dev
+```
+
+http://localhost:3000 에서 확인합니다.
+
+## 빌드
+
+```bash
+npm run build
+```
+
+정적 파일이 `out/`에 생성됩니다. GitHub Pages, Vercel, Netlify, nginx 등 어디든 그대로 올리면 됩니다. 하위 경로(예: `https://user.github.io/ARTEX-docs/`)에 배포한다면 `next.config.mjs`에 `basePath`를 지정하세요.
+
+## 구조
+
+| 경로 | 내용 |
+|---|---|
+| `content/docs/` | 문서 본문(MDX). 섹션 순서는 각 폴더의 `meta.json` |
+| `public/screenshots/` | 콘솔 스크린샷(WebP) |
+| `components/mdx.tsx` | MDX에서 쓰는 컴포넌트 (`Steps`, `Tabs`, `Callout`, `Screenshot` 등) |
+| `lib/translations.ts` | Fumadocs UI 한국어 라벨 |
+| `scripts/screenshot.cjs` | 스크린샷 촬영 스크립트 |
+
+## 스크린샷 다시 찍기
+
+ARTEX 저장소에서 mock 데이터로 콘솔을 정적 빌드해 띄운 뒤 촬영합니다.
+
+```bash
+cd ARTEX/web && NEXT_EXPORT=1 NEXT_PUBLIC_MOCK=1 npx next build && npx serve out -l 4173
+```
+
+```bash
+node scripts/screenshot.cjs "/function/tasks/" public/screenshots/console/tasks.png --click "새 작업"
+```
+
+PNG로 찍은 뒤 `convert x.png -quality 82 x.webp`(ImageMagick)로 변환합니다. Playwright가 필요합니다.

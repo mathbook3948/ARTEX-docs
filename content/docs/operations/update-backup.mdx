@@ -1,0 +1,144 @@
+---
+title: 업데이트와 백업
+description: ARTEX를 새 버전으로 올리는 방법과 데이터베이스·키 백업 절차입니다.
+---
+
+업데이트는 프로그램만 교체하고 데이터는 건드리지 않습니다. PostgreSQL 볼륨 `pgdata`, `./data`, `./keys`, `./skills`가 그대로 남습니다. 서버가 시작할 때마다 스키마와 대기 중인 마이그레이션을 순서대로 적용하므로 DB를 수동으로 옮길 필요도 없습니다. 새 버전을 재시작하면 업그레이드가 끝납니다.
+
+<Callout type="info">업데이트 전에 `./data`, `keys/`, 데이터베이스를 백업해 두세요. 방법은 아래 [백업](#백업)에 있습니다.</Callout>
+
+## 업데이트
+
+<Tabs items={['update.sh', 'Docker Compose', 'GHCR 이미지', '바이너리']}>
+<Tab value="update.sh">
+```bash
+./update.sh
+```
+
+스크립트가 `git pull --ff-only`를 할지 묻고, 이어서 Docker 업데이트와 로컬 빌드 업데이트 중 하나를 고르게 합니다. Docker 업데이트는 패널, 러너, 샌드박스 이미지를 다시 빌드하고 `artex`와 `artex-runner`를 새로 만듭니다. 이때 PostgreSQL은 건드리지 않습니다. 필요한 `ARTEX_RUNNER_TOKEN`이 `.env`에 없으면 만들어 주고, 버전 정보도 `.env`에 갱신합니다.
+</Tab>
+<Tab value="Docker Compose">
+```bash
+git pull
+```
+
+```bash
+docker compose build artex artex-runner
+```
+
+```bash
+docker compose --profile build-only build artex-worker artex-egress-proxy
+```
+
+```bash
+docker compose up -d artex artex-runner
+```
+
+두 번째 빌드를 빼면 작업마다 쓰는 샌드박스 이미지가 옛 버전으로 남습니다. 옛 이미지를 정리하려면 `docker image prune -f`를 실행합니다.
+</Tab>
+<Tab value="GHCR 이미지">
+```bash
+docker compose -f docker-compose.ghcr.yml --profile build-only pull
+```
+
+```bash
+docker compose -f docker-compose.ghcr.yml up -d
+```
+
+`ARTEX_IMAGE_TAG`로 태그를 고정했다면 먼저 새 태그로 바꿉니다.
+</Tab>
+<Tab value="바이너리">
+새 zip을 풀고 실행 중인 프로세스를 멈춘 뒤 `artex`와 `skills/`를 덮어씁니다. `config.json`과 `data/`는 그대로 둡니다.
+
+```bash
+cp -r <압축 푼 디렉터리>/skills ./ && cp <압축 푼 디렉터리>/artex ./
+```
+
+```bash
+./start.sh
+```
+</Tab>
+</Tabs>
+
+Docker Desktop 오버레이(`docker-compose.desktop.yml`)를 쓴다면 이후의 모든 `docker compose` 명령에 같은 `-f` 쌍을 붙여야 합니다. 이 경우 `skills` 볼륨은 처음 만들 때만 이미지에서 채워지므로, 새 이미지의 기본 스킬이 기존 볼륨에는 반영되지 않습니다. 체크아웃이 있다면 다음 명령으로 갱신합니다.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.desktop.yml cp ./skills/. artex:/app/skills
+```
+
+### 2026-10-23 이전에 받은 클론
+
+그날 저장소 기록이 재작성되어 이전 클론은 fast-forward가 되지 않습니다. `update.sh`는 오래된 코드를 그대로 빌드하지 않고 멈춥니다. 한 번만 아래처럼 복구한 뒤 다시 업데이트하세요. `./data`, `pgdata`, `./skills`는 git 기록과 무관하므로 영향이 없습니다.
+
+```bash
+git stash
+```
+
+```bash
+git fetch origin
+```
+
+```bash
+git reset --hard origin/main
+```
+
+```bash
+git stash pop
+```
+
+`git stash`와 `git stash pop`은 로컬 변경이 있을 때만 필요합니다.
+
+## 새 버전 알림 배너
+
+`.env`에 `ARTEX_UPDATE_CHECK=1`을 넣으면 ARTEX가 GitHub 릴리스 API에서 최신 태그를 24시간에 한 번까지 확인합니다. 새 릴리스가 있으면 화면에 닫을 수 있는 배너가 뜨고 릴리스 페이지로 연결됩니다. 요청에는 `User-Agent: artex-update-check`만 실려 나갑니다. 기본은 꺼짐이며, 꺼져 있으면 업데이트 확인 요청을 아예 보내지 않습니다.
+
+## 백업
+
+`scripts/backup.sh`는 PostgreSQL을 시각이 붙은 파일로 덤프하고 오래된 파일을 정리합니다. 덤프는 `postgres` 컨테이너 안에서 실행하므로 호스트에 psql이 없어도 됩니다.
+
+```bash
+scripts/backup.sh --with-data
+```
+
+`--with-data`는 DB 덤프와 함께 호스트의 `data/`를 압축하고 14개를 보관합니다.
+
+```bash
+scripts/backup.sh --keep 7
+```
+
+옵션 없이 쓰면 DB만 백업합니다. `--keep N`은 보관 개수, `--output-dir`은 저장 위치(기본 `backups/`)입니다. 매일 03:20에 실행하려면 crontab에 다음과 같이 등록합니다.
+
+```text
+20 3 * * * cd /path/to/ARTEX && scripts/backup.sh --with-data >> backups/backup.log 2>&1
+```
+
+<Callout type="warn" title="keys/ 는 따로 백업하세요">
+LLM API 키, 프록시, MCP 환경 변수, 작업 자격 증명, 알림 설정, 챗봇 토큰, 검색 키 같은 시크릿은 `keys/secret.key`로 암호화해 DB에 저장됩니다. **이 키가 없는 DB 백업으로는 시크릿을 복원할 수 없습니다.** 덤프와 `keys/`를 따로 보관하세요. 디스크를 보존할 수 없는 환경이라면 `ARTEX_SECRET_KEY`를 지정합니다. DB에 암호화된 시크릿이 있는데 키가 없으면 ARTEX는 시작을 거부합니다.
+</Callout>
+
+### 복원
+
+`postgres` 서비스가 떠 있고 대상 데이터베이스가 비어 있는 상태에서 덤프를 넣습니다.
+
+```bash
+gunzip -c backups/artex-db-<타임스탬프>.sql.gz | docker compose exec -T postgres sh -c 'exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+### Docker Desktop 오버레이를 쓰는 경우
+
+`--with-data`는 호스트의 `./data`만 압축하며 Docker가 관리하는 `data` 볼륨은 대상이 아닙니다. 볼륨 내용은 직접 꺼내 백업합니다. `keys` 볼륨도 같은 방식으로 꺼냅니다.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.desktop.yml cp artex:/app/data ./data
+```
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.desktop.yml cp artex:/app/keys ./keys
+```
+
+## 관련 문서
+
+<Cards>
+  <Card title="문제 해결" href="/docs/operations/troubleshooting" />
+  <Card title="환경 변수" href="/docs/configuration/environment" />
+</Cards>

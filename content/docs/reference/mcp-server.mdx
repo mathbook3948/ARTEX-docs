@@ -1,0 +1,46 @@
+---
+title: MCP 서버
+description: 외부 MCP 클라이언트와 IDE에서 ARTEX를 조회하고 제어하는 artex-mcp-server 사용법입니다.
+---
+
+`artex-mcp-server`는 실행 중인 ARTEX를 MCP(JSON-RPC 2.0 stdio)로 노출합니다. 외부 MCP 클라이언트나 IDE에서 작업, 커버리지, 발견 사항, 아웃바운드 상태, 보고서를 조회하고, 작업이나 발견 사항 재검증을 시작할 수 있습니다. ARTEX의 인증된 HTTP API를 호출하는 방식입니다.
+
+<Callout type="info">콘솔의 **MCP** 화면은 에이전트가 쓸 외부 MCP 서버를 등록하는 곳입니다. 이 문서의 서버는 반대로 외부 클라이언트가 ARTEX를 사용하는 용도입니다.</Callout>
+
+## 빌드
+
+소스 체크아웃에서 빌드합니다.
+
+```bash
+go build -trimpath -o artex-mcp-server ./cmd/artex-mcp-server
+```
+
+## 설정
+
+| 환경 변수 | 필수 | 설명 |
+| --- | --- | --- |
+| `ARTEX_URL` | 예 | ARTEX 서버의 `http://` 또는 `https://` 기본 URL. 예: `http://127.0.0.1:8787`. URL에 자격 증명이 들어 있으면 거부합니다. |
+| `ARTEX_TOKEN` | 권장 | `Authorization: Bearer <token>`으로 보낼 운영자 JWT. 로그와 오류에는 출력되지 않습니다. |
+
+MCP 클라이언트의 서버 설정에서 이 바이너리를 stdio 명령으로 등록하고 위 두 변수를 넘기면 됩니다.
+
+## 제공하는 도구
+
+| 구분 | 도구 |
+| --- | --- |
+| 조회 전용 | `artex_health`, `artex_list_tasks`, `artex_get_task`, `artex_list_findings`, `artex_get_task_coverage`, `artex_get_task_frontier`, `artex_get_task_egress`, `artex_get_task_report` |
+| 운영자 동작 | `artex_create_task`, `artex_start_finding_retest` |
+
+## 보안 경계
+
+- **승인 우회 불가**: 대상 게이트와 명령 가로채기 승인은 웹 UI에서 사람만 처리합니다. MCP 도구로 제공하지 않습니다.
+- **리다이렉트 미추종**: Bearer 토큰이 다른 origin으로 새지 않도록 HTTP 리다이렉트를 거부합니다.
+- **ID 검증**: `task_id`와 `finding_id`는 양의 정수여야 API 경로에 쓰입니다.
+- **크기 제한**: JSON-RPC 입력은 한 줄에 1 MiB, HTTP 응답은 512 KiB까지입니다.
+
+## 관련 문서
+
+<Cards>
+  <Card title="MCP 화면" href="/docs/console/mcp" />
+  <Card title="승인" href="/docs/console/approvals" />
+</Cards>

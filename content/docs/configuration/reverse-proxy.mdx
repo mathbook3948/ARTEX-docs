@@ -1,0 +1,96 @@
+---
+title: 리버스 프록시
+description: nginx 뒤에서 HTTPS로 콘솔을 공개하는 설정입니다.
+---
+
+화면, API, 실시간 스트림(SSE)은 모두 8787 포트를 씁니다. 바이너리는 기본으로 `127.0.0.1:8787`에서 대기하고 Docker 컨테이너도 `127.0.0.1`에만 게시합니다. 443만 외부에 열고 8787은 내부에 두면 됩니다. 스트림이 같은 origin이므로 `NEXT_PUBLIC_SSE_BASE`는 필요 없습니다.
+
+<Callout type="warn">SSE는 연결을 오래 유지하며 이벤트를 계속 보냅니다. 프록시에서 버퍼링을 끄지 않으면 브라우저는 연결되지만 이벤트를 받지 못합니다.</Callout>
+
+## nginx 설정
+
+먼저 HTTP를 HTTPS로 넘겨서 `http://` 주소가 암호화 없이 앱에 닿지 않게 합니다.
+
+```nginx
+server {
+    listen 80;
+    server_name your.domain.com;
+    return 301 https://$host$request_uri;
+}
+```
+
+TLS 서버는 다음과 같이 설정합니다.
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name your.domain.com;
+    # ssl_certificate / ssl_certificate_key ...
+
+    location / {
+        # 파일 합계 512 MiB와 멀티파트 메타데이터 1 MiB
+        client_max_body_size 513m;
+        proxy_request_buffering off;
+
+        proxy_pass http://127.0.0.1:8787;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+
+        # SSE: 버퍼링 끄기, 긴 타임아웃, HTTP/1.1
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 3600s;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+    }
+}
+```
+
+## 로그인 횟수 제한과 ARTEX_TRUSTED_PROXIES
+
+로그인은 클라이언트 IP당 분당 10번까지 시도할 수 있습니다. 프록시 뒤에서는 모든 요청이 프록시 주소로 보이기 때문에 설정하지 않으면 모든 사용자가 한도를 같이 씁니다. 공격자가 10번 실패하면 관리자까지 최대 15분 동안 로그인하지 못합니다.
+
+`X-Forwarded-For` 줄을 유지하고, ARTEX가 프록시의 접속 주소로 보는 값을 `ARTEX_TRUSTED_PROXIES`(쉼표로 구분한 CIDR)에 지정합니다.
+
+<Tabs items={['호스트에서 직접 실행', 'nginx는 호스트, ARTEX는 Docker']}>
+<Tab value="호스트에서 직접 실행">
+nginx와 ARTEX가 같은 호스트에 있으면 접속 주소는 `127.0.0.1`입니다. ARTEX를 이렇게 시작합니다.
+
+```dotenv
+ARTEX_TRUSTED_PROXIES=127.0.0.1/32
+```
+</Tab>
+<Tab value="nginx는 호스트, ARTEX는 Docker">
+컨테이너에는 `127.0.0.1`이 아니라 Docker 브리지 게이트웨이(`172.x` 주소)에서 연결이 들어옵니다. 먼저 게이트웨이를 찾습니다. 네트워크 이름은 `<프로젝트 디렉터리>_default`입니다.
+
+```bash
+docker network inspect artex_default --format '{{(index .IPAM.Config 0).Gateway}}'
+```
+
+찾은 주소를 `.env`에 넣고 컨테이너를 다시 만듭니다.
+
+```dotenv
+ARTEX_TRUSTED_PROXIES=172.18.0.1/32
+```
+
+```bash
+docker compose up -d
+```
+</Tab>
+</Tabs>
+
+목록에 있는 프록시에서 온 요청은 `X-Forwarded-For`를 오른쪽부터 읽어 신뢰하는 프록시가 아닌 첫 주소를 클라이언트로 봅니다. 그 밖의 주소에서 온 요청은 헤더를 무시합니다. 신뢰된 프록시는 어떤 클라이언트 주소든 주장할 수 있으므로 직접 운영하는 프록시만 넣으세요.
+
+## 보안 헤더
+
+모든 응답에 `X-Content-Type-Options: nosniff`, 같은 origin 리퍼러 정책, `frame-ancestors 'self'` CSP가 붙습니다. `Strict-Transport-Security`는 요청이 HTTPS로 확인될 때만 보냅니다. TLS로 직접 접속했거나, 신뢰하는 프록시가 `X-Forwarded-Proto: https`를 보낸 경우입니다. nginx 앞단에서 HSTS를 받으려면 `ARTEX_TRUSTED_PROXIES`를 설정해야 합니다.
+
+SSE만 별도 origin(전용 서브도메인 등)으로 분리해야 한다면 `NEXT_PUBLIC_SSE_BASE`를 **빌드 시점에** 지정합니다. 정적 번들에 포함되는 값이라 컨테이너 실행 시 지정해서는 적용되지 않습니다.
+
+## 관련 문서
+
+<Cards>
+  <Card title="환경 변수" href="/docs/configuration/environment" />
+  <Card title="문제 해결" href="/docs/operations/troubleshooting" />
+</Cards>

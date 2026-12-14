@@ -1,0 +1,87 @@
+---
+title: 콘솔 둘러보기
+description: 사이드바, 회사 전환, 검색, 경고 배너 등 콘솔 공통 화면 요소와 전체 페이지 안내입니다.
+---
+
+ARTEX 콘솔은 왼쪽 사이드바에서 화면을 오가는 구조입니다. 모든 화면에 공통으로 있는 요소와 사이드바 그룹별 페이지를 한곳에 정리했습니다.
+
+<Screenshot src="/screenshots/console/dashboard.webp" alt="콘솔 기본 레이아웃" caption="콘솔 레이아웃(대시보드)" />
+
+## 공통 화면 요소
+
+### 회사 전환
+
+사이드바 맨 위에 현재 보기 범위가 나옵니다. 처음에는 **전체 회사**(현재 보기의 모든 대상)입니다. 누르면 회사 목록이 열리고, 검색해서 하나를 고르면 [대시보드](/docs/console/dashboard), [발견 사항](/docs/console/findings), [작업](/docs/console/tasks), [자산](/docs/console/assets), [트래픽](/docs/console/traffic) 화면이 그 회사 기준으로 좁혀집니다. 목록 아래 **회사 관리**는 자산 화면으로 연결됩니다.
+
+### 전역 검색
+
+상단의 **검색** 입력 또는 `⌘ J`(Windows와 Linux에서는 `Ctrl J`)로 검색창을 엽니다. 사이드바 메뉴를 이름으로 찾아 바로 이동하는 용도입니다.
+
+### 상단 경고 배너
+
+화면 맨 위에 띠 모양 안내가 뜰 때가 있습니다. 대부분 보안 설정과 관련한 알림이니 내용을 확인하세요.
+
+- **대상 승인 경고**(노란색): 미완료 작업 중 대상 승인이 꺼져 있는 작업이 있을 때 개수와 함께 나옵니다. 터보 모드로 승인을 자동 수락하는 작업이 있을 때도 비슷한 안내가 뜹니다. **작업 보기** 링크로 해당 작업을 확인합니다. 15초마다 다시 확인합니다.
+- **격리 수준 경고**(빨간색): 서버가 에이전트 격리 없이 실행 중일 때 나옵니다. 닫을 수 없고 서버가 그 상태인 동안 계속 보입니다.
+- **업데이트 안내**: `ARTEX_UPDATE_CHECK=1`로 업데이트 확인을 켜 두었을 때, 새 ARTEX 버전이 나오면 릴리스 노트 링크와 함께 나옵니다. 오른쪽 X로 닫으면 같은 버전에서는 다시 나오지 않습니다.
+
+### 사용자 메뉴
+
+사이드바 맨 아래 계정 이름을 누르면 메뉴가 열립니다. **환경설정**에서는 언어, 테마, 글꼴, 페이지 레이아웃, 사이드바 스타일을 바꿀 수 있고, 그 밖에 **비밀번호 변경**과 **로그아웃**이 있습니다. 자세한 내용은 [환경설정](/docs/console/preferences)을 참고하세요.
+
+## 사이드바 구성
+
+사이드바는 여섯 그룹으로 나뉩니다. 그룹 제목을 누르면 접고 펼칩니다.
+
+### 개요
+
+<Cards>
+  <Card title="대시보드" href="/docs/console/dashboard">작업, 발견 사항, 토큰 사용량 요약</Card>
+  <Card title="채팅" href="/docs/console/chat">에이전트와 대화</Card>
+</Cards>
+
+### 프로젝트
+
+<Cards>
+  <Card title="작업" href="/docs/console/tasks">침투 테스트 작업 생성과 관리</Card>
+  <Card title="발견 사항" href="/docs/console/findings">취약점 분류, 보고, 내보내기</Card>
+  <Card title="자산" href="/docs/console/assets" />
+  <Card title="자산 동기화" href="/docs/console/asset-sync" />
+  <Card title="워크스페이스" href="/docs/console/workspace" />
+</Cards>
+
+### 증거
+
+<Cards>
+  <Card title="트래픽" href="/docs/console/traffic">캡처된 요청과 응답</Card>
+  <Card title="브라우저" href="/docs/console/browser" />
+  <Card title="도구 실행" href="/docs/console/tool-execution" />
+  <Card title="LLM 기록" href="/docs/console/llm-records">모델 호출 기록</Card>
+</Cards>
+
+### AI 및 도구
+
+<Cards>
+  <Card title="LLM" href="/docs/console/llm">모델 제공자와 프로필</Card>
+  <Card title="에이전트" href="/docs/console/agents" />
+  <Card title="스킬" href="/docs/console/skills" />
+  <Card title="도구" href="/docs/console/tools" />
+  <Card title="MCP" href="/docs/console/mcp" />
+</Cards>
+
+### 가드레일
+
+<Cards>
+  <Card title="가로채기 규칙" href="/docs/console/interception-rules" />
+  <Card title="자산 가로채기" href="/docs/console/asset-interception" />
+  <Card title="승인 기록" href="/docs/console/approvals">승인 요청과 처리 이력</Card>
+</Cards>
+
+### 관리
+
+<Cards>
+  <Card title="알림" href="/docs/console/notifications" />
+  <Card title="채팅 봇" href="/docs/console/chat-bot" />
+  <Card title="로그" href="/docs/console/logs" />
+  <Card title="시스템 설정" href="/docs/console/settings" />
+</Cards>

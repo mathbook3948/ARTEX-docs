@@ -1,0 +1,17 @@
+{
+  "title": "ARTEX 가이드",
+  "pages": [
+    "index",
+    "---시작하기---",
+    "...getting-started",
+    "---핵심 개념---",
+    "...concepts",
+    "console",
+    "---설정---",
+    "...configuration",
+    "---운영---",
+    "...operations",
+    "---참고---",
+    "...reference"
+  ]
+}

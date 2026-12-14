@@ -1,0 +1,157 @@
+---
+title: 문제 해결
+description: 설치와 실행 중 자주 만나는 증상별 원인과 해결 방법입니다.
+---
+
+증상을 찾아 펼쳐 보세요. 먼저 상태와 로그를 확인하는 것이 가장 빠릅니다.
+
+```bash
+docker compose ps
+```
+
+```bash
+docker compose logs --tail=120 artex
+```
+
+<Callout type="warn">로그나 이슈에 붙이기 전에 설정 토큰, 비밀번호, API 키, 대상 데이터를 지우세요.</Callout>
+
+## 접속과 컨테이너
+
+<Accordions>
+<Accordion title="http://localhost:8787 에 접속되지 않습니다">
+1. `docker compose ps`에서 `postgres`와 `artex`가 재시작 중이 아니라 실행 중인지 확인합니다.
+2. `docker compose port artex 8787`이 매핑을 보여 줘야 합니다. 아무것도 나오지 않으면 잘못된 Compose 파일로 시작했거나 오버라이드가 포트를 지운 것입니다.
+3. Docker 호스트에서 `curl -sS http://127.0.0.1:8787/api/health`를 실행합니다. `{"ok":true}`가 오면 ARTEX는 정상이고 문제는 네트워크나 브라우저 쪽입니다.
+4. 브라우저가 다른 PC에 있다면 기본 설정이 `127.0.0.1`에만 게시한다는 점을 확인하세요. SSH 터널(`ssh -L 8787:127.0.0.1:8787 user@server`)을 쓰거나 `.env`에 `ARTEX_BIND_ADDR=0.0.0.0`을 지정한 뒤 `docker compose up -d artex`를 실행합니다. 외부에 열 때는 방화벽이나 [리버스 프록시](/docs/configuration/reverse-proxy) 뒤에 두세요.
+</Accordion>
+<Accordion title="Docker Desktop에서 artex 컨테이너가 self-test failed 로 계속 재시작합니다">
+로그에 `agent isolation self-test failed ... /app/keys`(경우에 따라 `/app/data`, `/app/skills`) 같은 메시지가 반복됩니다. Windows와 macOS의 Docker Desktop은 `./data`, `./keys`, `./skills` 호스트 폴더를 서버가 권한을 잠글 수 없는 방식으로 마운트합니다. 시작할 때 서버가 이 경로의 소유자와 권한을 바꿔 에이전트 실행 사용자가 쓰지 못하게 하는데, Docker Desktop에서는 그 변경이 적용되지 않아 격리 점검이 실패합니다. WSL2의 `/mnt/c` 아래에 저장소를 둔 Docker Engine도 같습니다.
+
+`docker-compose.desktop.yml` 오버레이를 겹쳐서 세 폴더를 Docker 관리 볼륨으로 바꾸면 격리를 켠 채로 해결됩니다.
+
+```bash
+docker compose build artex artex-runner
+```
+
+```bash
+docker compose --profile build-only build artex-worker artex-egress-proxy
+```
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.desktop.yml up -d
+```
+
+이후 `logs`, `up -d`, `down` 등 모든 명령에 같은 `-f` 쌍을 붙입니다. GHCR 이미지라면 `-f docker-compose.ghcr.yml -f docker-compose.desktop.yml`을 씁니다. 이미 `./keys`에 암호화 키가 있는 설치를 옮기는 경우에는 첫 `up` 전에 키와 데이터를 볼륨에 복사해야 합니다. 복사 명령은 저장소 README의 Docker Desktop 절에 있습니다. 대안으로 저장소를 WSL2의 리눅스 파일 시스템으로 옮길 수도 있습니다.
+
+네이티브 리눅스에서 같은 오류가 나면 `./data`, `./keys`, `./skills`가 POSIX 소유권을 지키는 파일 시스템에 있는지 확인하세요. Windows나 9p 마운트라면 이유가 같습니다. `ARTEX_ALLOW_UNISOLATED=1`로 덮어쓰면 에이전트가 서버의 키와 DB 자격 증명을 읽을 수 있게 되므로 피하세요([샌드박스](/docs/configuration/sandbox) 참고).
+</Accordion>
+<Accordion title='password authentication failed for user "artex" 오류가 납니다'>
+`artex`가 시작하지 못하고 로그에 이 오류가 나옵니다. `POSTGRES_PASSWORD`는 `pgdata` 볼륨을 처음 만들 때만 DB에 적용됩니다. 이후에 `.env`의 값을 바꾸면 ARTEX는 새 비밀번호로 접속하는데 DB는 예전 비밀번호를 그대로 가지고 있어 인증이 실패합니다. 설치를 한 번 시도했다가 `.env`를 고쳐서 다시 올린 경우에 흔합니다.
+
+방법은 둘 중 하나입니다.
+
+**방법 1. 새로 설치한 경우: 볼륨을 지우고 다시 시작**
+
+```bash
+docker compose down -v
+```
+
+```bash
+docker compose up -d
+```
+
+`-v`는 `pgdata` 볼륨을 지워 데이터베이스가 모두 사라집니다. 아직 쓴 데이터가 없는 설치에서만 하세요. Docker Desktop 오버레이를 쓰는 경우에는 `data`, `keys`, `skills` 볼륨도 함께 지워집니다.
+
+**방법 2. 데이터를 남겨야 하는 경우: DB 쪽 비밀번호를 .env 값에 맞춤**
+
+```bash
+docker compose exec postgres psql -U artex -d artex -c "ALTER USER artex WITH PASSWORD '.env에 적은 비밀번호';"
+```
+
+`POSTGRES_USER`를 바꿨다면 `artex`를 그 값으로 바꿉니다. 비밀번호에 작은따옴표가 있으면 두 번 겹쳐 씁니다. 컨테이너 안에서의 접속은 비밀번호 없이 허용되므로 현재 비밀번호를 몰라도 실행됩니다. 이후 `docker compose up -d artex`로 다시 시작합니다.
+</Accordion>
+<Accordion title="docker compose가 POSTGRES_PASSWORD 또는 ARTEX_RUNNER_TOKEN 을 설정하라며 시작되지 않습니다">
+두 변수가 비어 있으면 Compose가 시작을 거부합니다. `.env`에서 `POSTGRES_PASSWORD`를 정하고, `ARTEX_RUNNER_TOKEN`은 `openssl rand -hex 32`로 만든 값을 넣으세요. `install.sh`로 설치했다면 자동으로 채워집니다. Windows에서 받은 `.env`가 CRLF 줄바꿈이면 값 끝에 `\r`이 붙어 비어 있다고 판단되거나 DB가 이상한 비밀번호를 받을 수 있습니다. `update.sh`는 이를 LF로 바꿔 줍니다.
+</Accordion>
+<Accordion title="SELinux 환경에서 ./data, ./keys, ./skills 접근이 거부됩니다">
+Fedora, RHEL, Rocky, Alma처럼 SELinux가 enforcing이면 바인드 마운트에 레이블이 필요합니다. 컨테이너 전용 `:Z` 레이블을 적용하는 오버레이를 겹칩니다.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.selinux.yml up -d
+```
+
+기본 파일에 `:z`를 직접 넣지 마세요. 공유 레이블은 같은 호스트의 다른 컨테이너가 암호화 키를 읽게 만듭니다.
+</Accordion>
+<Accordion title="8787 또는 8788 포트가 이미 사용 중입니다">
+`ss -ltnp | grep 8787`로 포트를 쓰는 프로세스를 찾아 멈추거나, `docker-compose.yml`에서 포트 매핑의 호스트 쪽 숫자를 바꿉니다. 컨테이너 쪽 숫자는 8787 그대로 둡니다.
+</Accordion>
+</Accordions>
+
+## 설치와 빌드
+
+<Accordions>
+<Accordion title="docker buildx version 이 실패하거나 failed to parse platform 으로 빌드가 멈춥니다">
+buildx 플러그인이 없는 경우입니다. 설치하세요.
+
+- Debian/Ubuntu: `sudo apt-get install docker-buildx-plugin`
+- Fedora: `sudo dnf install docker-buildx-plugin`
+- Colima를 쓰는 macOS: `brew install docker-buildx`
+</Accordion>
+<Accordion title="첫 작업이 No such image: artex-egress-proxy:local 로 실패합니다">
+`artex-worker`와 `artex-egress-proxy`는 빌드 전용 서비스라서 `docker compose up -d --build`로는 만들어지지 않습니다. 따로 빌드하세요.
+
+```bash
+docker compose --profile build-only build artex-worker artex-egress-proxy
+```
+</Accordion>
+<Accordion title="GHCR 이미지를 받을 수 없습니다(denied)">
+`ghcr.io/baarai/artex:0.7.1`은 인증 없이 받을 수 있습니다. `denied`는 태그를 잘못 적었거나 아직 게시되지 않은 태그라는 뜻입니다. `ARTEX_IMAGE_TAG`를 게시된 태그(`0.7.1` 또는 `latest`)로 지정하거나 체크아웃 빌드를 사용하세요.
+</Accordion>
+<Accordion title="화면 우측 상단에 dev 라고 표시됩니다">
+버전 정보 없이 빌드했다는 뜻이고 다른 브랜치라는 뜻이 아닙니다. `install.sh`나 `update.sh`로 빌드하면 `git describe`와 `git rev-parse HEAD` 값이 자동으로 들어갑니다. 예전 빌드를 구분해야 한다면 빌드한 체크아웃에서 `git describe --tags --always --dirty`를 실행하세요.
+</Accordion>
+</Accordions>
+
+## 로그인과 실행
+
+<Accordions>
+<Accordion title="설정 토큰을 잃어버렸습니다">
+토큰은 시작할 때 로그에 한 번 찍힙니다. 현재 컨테이너 로그에서 다시 찾을 수 있습니다.
+
+```bash
+docker compose logs artex | grep -i "setup token"
+```
+
+최초 설정을 이미 마쳤다면 토큰 대신 콘솔 비밀번호로 로그인합니다. 스택을 재시작해도 기존 비밀번호는 초기화되지 않습니다. 비밀번호를 잊었다면 저장소의 `reset-password.sh`로 재설정하고 ARTEX를 재시작합니다.
+</Accordion>
+<Accordion title="fork/exec /usr/bin/bash: no such file or directory 가 보입니다">
+에이전트의 Bash 도구가 명령을 실행하기 전에 `bash` 자체를 띄우지 못한 것입니다. 명령이 틀린 것이 아니라 호스트나 이미지의 문제입니다. 먼저 확인합니다.
+
+```bash
+ls -l /usr/bin/bash /bin/bash /bin/sh
+```
+
+bash가 없으면 설치합니다(`apt-get install -y bash`, Alpine은 `apk add bash`). `/bin/bash`만 있다면 root로 `ln -s /bin/bash /usr/bin/bash`를 실행하거나 bash가 포함된 공식 Docker 이미지를 쓰세요. 고친 뒤 ARTEX를 재시작합니다.
+</Accordion>
+<Accordion title="도구 호출의 명령이 빈 객체로 기록됩니다">
+작업의 세션 기록에서 해당 도구 호출을 펼쳐 **명령**과 **출력**을 비교합니다.
+
+- **명령이 `{}`**: 기록된 도구 입력이 빈 JSON 객체입니다. 명령이 필수인 도구라면 명령 인자가 빠진 것이므로 어떤 모델과 버전이 호출했는지 확인합니다.
+- **명령이 `(비어 있음)` 또는 `(불러오지 못함)`**: 표시할 입력이 없거나 불러오지 못한 것입니다. 세션 기록에 명령이 있다면 이 차이를 함께 보고하세요.
+- **출력이 `[]`**: 기록된 결과 본문입니다. 결론을 내리기 전에 성공·실패 표시와 입력을 따로 확인합니다.
+
+`UNTRUSTED_OUTPUT` 표시는 도구 출력 경계이며 정상입니다. 문제를 확인하는 동안에도 켜 두세요.
+</Accordion>
+</Accordions>
+
+## 이슈로 도움 요청하기
+
+설치 문제는 OS, Docker 환경, 설치 방법, `docker compose ps` 출력, 정확한 오류 메시지, 로그 마지막 120줄을 적어 이슈로 올립니다.
+
+## 관련 문서
+
+<Cards>
+  <Card title="환경 변수" href="/docs/configuration/environment" />
+  <Card title="샌드박스" href="/docs/configuration/sandbox" />
+  <Card title="업데이트와 백업" href="/docs/operations/update-backup" />
+</Cards>
