@@ -42,3 +42,17 @@ node scripts/screenshot.cjs "/function/tasks/" public/screenshots/console/tasks.
 ```
 
 PNG로 찍은 뒤 `convert x.png -quality 82 x.webp`(ImageMagick)로 변환합니다. Playwright가 필요합니다.
+
+## Docker로 배포
+
+nginx(비 root, 8080 포트)로 정적 파일을 서빙하는 이미지입니다.
+
+```bash
+docker build -t artex-docs .
+```
+
+```bash
+docker run -d -p 8080:8080 --name artex-docs artex-docs
+```
+
+http://localhost:8080 에서 확인합니다. nginx 설정은 `docker/nginx.conf`에 있습니다.
