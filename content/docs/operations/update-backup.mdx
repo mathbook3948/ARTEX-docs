@@ -60,11 +60,7 @@ cp -r <압축 푼 디렉터리>/skills ./ && cp <압축 푼 디렉터리>/artex 
 </Tab>
 </Tabs>
 
-Docker Desktop 오버레이(`docker-compose.desktop.yml`)를 쓴다면 이후의 모든 `docker compose` 명령에 같은 `-f` 쌍을 붙여야 합니다. 이 경우 `skills` 볼륨은 처음 만들 때만 이미지에서 채워지므로, 새 이미지의 기본 스킬이 기존 볼륨에는 반영되지 않습니다. 체크아웃이 있다면 다음 명령으로 갱신합니다.
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.desktop.yml cp ./skills/. artex:/app/skills
-```
+Docker Desktop 오버레이(`docker-compose.desktop.yml`)를 쓴다면 이후의 모든 `docker compose` 명령에 같은 `-f` 쌍을 붙여야 합니다. 새 기본 스킬과 바뀐 기본 스킬은 서버가 시작할 때 `skills` 볼륨에 자동으로 들어갑니다. 직접 고치거나 만든 스킬과 지운 스킬은 그대로 둡니다. 고친 기본 스킬의 이름은 `artex` 로그에 남습니다.
 
 ### 2026-10-23 이전에 받은 클론
 
