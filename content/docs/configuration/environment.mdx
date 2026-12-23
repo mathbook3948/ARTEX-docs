@@ -42,6 +42,7 @@ docker compose up -d artex
 | --- | --- |
 | `ARTEX_SECRET_KEY` | DB에 암호화해 저장하는 시크릿의 키(32바이트, base64 또는 hex). 비우면 첫 실행 때 `keys/secret.key`가 만들어집니다. `./keys`를 보존할 수 없는 환경에서 지정합니다. 키를 잃으면 저장된 시크릿도 복구할 수 없습니다. |
 | `ARTEX_TRUSTED_PROXIES` | 로그인 횟수 제한이 `X-Forwarded-For`를 믿을 리버스 프록시의 CIDR(쉼표 구분). 비우면 헤더를 무시합니다. |
+| `ARTEX_PUBLIC_URL` | HTTPS 리버스 프록시 뒤에서 MCP 클라이언트가 접속할 주소. 예: `https://artex.example.com`. 비우면 요청 주소를 씁니다. |
 | `ARTEX_UNTRUSTED_BOUNDARY` | 도구 출력을 데이터로 표시하는 경계. 기본은 켜짐이고, `0`, `false`, `off`, `no`로 끕니다. |
 | `ARTEX_RUNNER_URL` | 패널이 접속하는 러너 주소. 기본값 `http://artex-runner:8789` |
 | `ARTEX_DOCKER_SOCK` | 러너가 마운트할 Docker API 소켓의 호스트 경로. Docker Engine에서는 비워 둡니다. rootless Podman 소켓은 설치·업데이트 스크립트가 찾아서 적어 줍니다. |
